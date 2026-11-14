@@ -1,5 +1,9 @@
 # Raspberry Pico lib Winbond w25q 
 
+(November 2026 update)
+
+Improve flash write performance with reduced ```winbond_wait_for_write_complete()``` timings (Claude/AI)
+
 (September 2026 update)
 
 Raspberry Pico device driver library for Winbond W25Q flash memory devices using the Pico's DMA and SPI peripherals.

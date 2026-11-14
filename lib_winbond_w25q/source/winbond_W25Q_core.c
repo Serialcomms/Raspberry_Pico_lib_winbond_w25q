@@ -55,6 +55,11 @@ void winbond_wait_for_spi_idle(pico_spi_device_t *pico_spi) {
     busy_wait_us(1);
 }
 
+/* Page programs finish in tens to hundreds of µs; erases take milliseconds. */
+static uint32_t poll_interval_us(uint32_t wait_milliseconds) {
+    return wait_milliseconds <= 5 ? 10 : 500;
+}
+
 bool winbond_wait_for_write_complete(pico_spi_device_t *pico_spi, uint32_t wait_milliseconds) {
 
     bool write_busy = 0;
@@ -64,8 +69,13 @@ bool winbond_wait_for_write_complete(pico_spi_device_t *pico_spi, uint32_t wait_
    
     do {
 
-        busy_wait_us(500);
+        // busy_wait_us(500);
 
+        // Claude: change busy_wait_us(500); to busy_wait_us(poll_interval_us(wait_milliseconds));
+        // The 5 ms page-program timeout is fine as it is, because the datasheet maximum is 3 ms.
+
+        busy_wait_us(poll_interval_us(wait_milliseconds));
+        
         write_busy = winbond_get_write_busy(pico_spi);
         
         wait_timeout = time_reached(write_busy_timeout);

@@ -2,6 +2,8 @@
 #ifndef SPIFFS_PICO_WINBOND_ERASE_H
 #define SPIFFS_PICO_WINBOND_ERASE_H
 
+#include "winbond_W25Q_core.h"
+
 extern uint8_t FLASH_SECTOR_BUFFER[WINBOND_FLASH_4K_SECTOR_SIZE];
 
 uint32_t winbond_erase_4k_sector(pico_spi_device_t *flash_spi, uint32_t erase_address);

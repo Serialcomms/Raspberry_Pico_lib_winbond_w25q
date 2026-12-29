@@ -11,6 +11,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "pico/types.h"
+#include "hardware/spi.h"
+
 typedef struct PICO_SPI_DEVICE_PROFILE {
 
     uint8_t PIN_CS;

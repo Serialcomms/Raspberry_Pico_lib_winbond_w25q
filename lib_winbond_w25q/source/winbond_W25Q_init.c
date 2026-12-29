@@ -10,6 +10,7 @@
 #include "pico/binary_info.h"
 
 #include "winbond_W25Q_init.h"
+#include "winbond_W25Q_core.h"
 
 static void winbond_init_gpio(pico_spi_device_t *pico_spi);
 static uint winbond_init_spi(pico_spi_device_t *pico_spi);
@@ -50,7 +51,7 @@ static void winbond_init_dma_tx(pico_spi_device_t *pico_spi) {
 
     dma_channel_set_irq0_enabled(pico_spi->dma_channel_tx, false);
     dma_channel_set_irq1_enabled(pico_spi->dma_channel_tx, false);
-    dma_channel_set_read_addr(pico_spi->dma_channel_tx, NULL, false);
+    dma_channel_set_read_addr(pico_spi->dma_channel_tx, &repeat_data_ff, false);     // clocks out 0xFF while reading
     dma_channel_set_write_addr(pico_spi->dma_channel_tx, dma_write_address, false);
     dma_channel_set_transfer_count(pico_spi->dma_channel_tx, pico_spi->DMA_BYTES, false);
     dma_channel_set_config(pico_spi->dma_channel_tx, &dma_channel_config_tx, false);
@@ -72,7 +73,7 @@ static void winbond_init_dma_rx(pico_spi_device_t *pico_spi) {
     channel_config_set_write_increment(&dma_channel_config_rx, true);
     channel_config_set_dreq(&dma_channel_config_rx, dma_channel_dreq_rx);
    
-    dma_channel_set_irq0_enabled(pico_spi->dma_channel_rx, true);
+    dma_channel_set_irq0_enabled(pico_spi->dma_channel_rx, false);                   // reads are polled: no handler
     dma_channel_set_irq1_enabled(pico_spi->dma_channel_rx, false);
     dma_channel_set_read_addr(pico_spi->dma_channel_rx, dma_read_address, false);
     
@@ -89,7 +90,7 @@ static void winbond_init_dma(pico_spi_device_t *pico_spi, uint32_t initial_trans
     int dma_channel_tx = dma_claim_unused_channel(false);
     int dma_channel_rx = dma_claim_unused_channel(false);
 
-    if (dma_channel_tx >= 0 && dma_channel_tx >= 0) {
+    if (dma_channel_tx >= 0 && dma_channel_rx >= 0) {
 
         uint32_t dma_channel_mask_tx_rx = 0;
         
@@ -106,6 +107,12 @@ static void winbond_init_dma(pico_spi_device_t *pico_spi, uint32_t initial_trans
         winbond_init_dma_rx(pico_spi);
 
     } else {
+
+        if (dma_channel_tx >= 0) {
+
+            dma_channel_unclaim((uint)dma_channel_tx);
+
+        }
 
         printf("Error Initialising DMA, unable to claim free TX & RX channels\n");
 

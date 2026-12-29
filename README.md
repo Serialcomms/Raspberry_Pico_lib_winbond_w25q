@@ -46,6 +46,8 @@ c. Busy-wait checks with no timeout could cause program hang.
 
 d. Write-Enable condition set and not checked.
 
+Chip size:
 
+The library assumes an 8 MB chip (W25Q64). For another size, define `WINBOND_FLASH_SIZE_BYTES` when building, up to 16 MB (W25Q128):
 
-
+`target_compile_definitions(my_app PRIVATE WINBOND_FLASH_SIZE_BYTES=16777216)`

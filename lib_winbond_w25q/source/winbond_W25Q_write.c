@@ -18,6 +18,7 @@
 static uint32_t winbond_page_program(pico_spi_device_t *pico_spi, uint32_t page_address, const uint8_t *page_data, uint16_t page_length);
 static uint32_t winbond_reflash_4k_sector(pico_spi_device_t *flash_spi, uint32_t sector_address);
 static inline bool winbond_check_part_page_wrap(uint32_t part_page_address, uint32_t part_page_length);
+static inline bool winbond_check_update_fits_sector(uint32_t offset_in_sector, size_t new_length);
 
 static const uint16_t full_page_size = (uint16_t) WINBOND_FLASH_PAGE_SIZE;
 
@@ -127,21 +128,22 @@ static uint32_t winbond_page_program(pico_spi_device_t *pico_spi, uint32_t page_
 
 uint32_t winbond_update_4k_sector(pico_spi_device_t *pico_spi, uint32_t sector_address, uint32_t offset_in_sector, const uint8_t *new_data, size_t new_length) {
 
-    uint32_t spi_read_bytes = 0;
-    uint32_t sector_overrun_address = sector_address + new_length;
+    uint32_t updated_bytes = 0;
     uint32_t sector_boundary_address = sector_address % WINBOND_FLASH_4K_SECTOR_SIZE;
 
-    if (sector_boundary_address == 0 && new_length <= WINBOND_FLASH_4K_SECTOR_SIZE) {
+    bool update_fits_sector = winbond_check_update_fits_sector(offset_in_sector, new_length);
 
-        if (sector_overrun_address <= WINBOND_FLASH_LAST_4K_SECTOR) {
+    if (sector_boundary_address == 0 && update_fits_sector) {
 
-            spi_read_bytes = winbond_read_data_dma(pico_spi, sector_address, FLASH_SECTOR_BUFFER, WINBOND_FLASH_4K_SECTOR_SIZE);
+        if (sector_address <= WINBOND_FLASH_LAST_4K_SECTOR) {
+
+            uint32_t spi_read_bytes = winbond_read_data_dma(pico_spi, sector_address, FLASH_SECTOR_BUFFER, WINBOND_FLASH_4K_SECTOR_SIZE);
 
             if (spi_read_bytes == WINBOND_FLASH_4K_SECTOR_SIZE) {
 
                 memcpy(&FLASH_SECTOR_BUFFER[offset_in_sector], new_data, new_length);
-            
-                winbond_reflash_4k_sector(pico_spi, sector_address);
+
+                updated_bytes = winbond_reflash_4k_sector(pico_spi, sector_address);
 
             } else {
 
@@ -157,28 +159,54 @@ uint32_t winbond_update_4k_sector(pico_spi_device_t *pico_spi, uint32_t sector_a
 
     } else {
 
-        printf("ERROR: Winbond 4K Sector Update address is not 4K address aligned\n");
+        if (sector_boundary_address != 0) {
+
+            printf("ERROR: Winbond 4K Sector Update address is not 4K address aligned\n");
+
+        } else {
+
+            printf("ERROR: Winbond 4K Sector Update data does not fit in the sector\n");
+
+        }
 
     }
 
-    return spi_read_bytes;
+    return updated_bytes;
 }
 
+// Returns the sector size, or 0 if the erase or any page program failed
 static inline uint32_t winbond_reflash_4k_sector(pico_spi_device_t *pico_spi, uint32_t sector_address) {
-    
+
+    uint32_t programmed_bytes = 0;
+
     uint32_t erase_bytes = winbond_erase_4k_sector(pico_spi, sector_address);
 
     if (erase_bytes) {
 
         for (uint32_t offset = 0; offset < WINBOND_FLASH_4K_SECTOR_SIZE; offset += WINBOND_FLASH_PAGE_SIZE) {
 
-            winbond_program_full_page(pico_spi, sector_address + offset, &FLASH_SECTOR_BUFFER[offset]);
+            programmed_bytes += winbond_program_full_page(pico_spi, sector_address + offset, &FLASH_SECTOR_BUFFER[offset]);
 
         }
 
     }
 
-    return erase_bytes;
+    if (programmed_bytes != WINBOND_FLASH_4K_SECTOR_SIZE) {
+
+        printf("ERROR: Winbond 4K Sector Update failed at address %08X\n", (uint)sector_address);
+
+        return 0;
+
+    }
+
+    return programmed_bytes;
+
+}
+
+static inline bool winbond_check_update_fits_sector(uint32_t offset_in_sector, size_t new_length) {
+
+    return offset_in_sector <= WINBOND_FLASH_4K_SECTOR_SIZE &&
+           new_length <= WINBOND_FLASH_4K_SECTOR_SIZE - offset_in_sector;
 
 }
 
